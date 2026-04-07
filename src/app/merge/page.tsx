@@ -8,6 +8,11 @@ import { Alert } from "@/components/ui/Alert";
 import { Loader } from "@/components/ui/Loader";
 import { Upload, Merge, Plus, Download, RotateCcw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { clampTrimValue, getTrimValidationError } from "@/lib/audio-trim";
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
 
 export default function MergePage() {
   const [files, setFiles] = useState<AudioFile[]>([]);
@@ -102,9 +107,34 @@ export default function MergePage() {
     setDownloadUrl(null);
   };
 
+  const handleUpdateTrim = (id: string, trimStart: number | undefined, trimEnd: number | undefined) => {
+    setFiles(prev =>
+      prev.map((file) => {
+        if (file.id !== id) return file;
+
+        const maxDuration = file.duration && Number.isFinite(file.duration) ? file.duration : undefined;
+
+        return {
+          ...file,
+          trimStart: clampTrimValue(trimStart, maxDuration),
+          trimEnd: clampTrimValue(trimEnd, maxDuration),
+        };
+      })
+    );
+    setDownloadUrl(null);
+  };
+
   const handleMerge = async () => {
     if (files.length < 2) {
       setError("Please add at least 2 audio files to merge.");
+      return;
+    }
+
+    const trimError = files
+      .map((file) => getTrimValidationError(file, file.name))
+      .find(Boolean);
+    if (trimError) {
+      setError(trimError);
       return;
     }
 
@@ -117,6 +147,12 @@ export default function MergePage() {
       files.forEach(f => formData.append("files", f.file));
       formData.append("order", JSON.stringify(files.map((_, i) => i)));
       formData.append("format", "mp3");
+      // Pass trim info for each file
+      const trims = files.map(f => ({
+        start: f.trimStart ?? null,
+        end: f.trimEnd ?? null,
+      }));
+      formData.append("trims", JSON.stringify(trims));
 
       const response = await fetch("/api/merge-audio", {
         method: "POST",
@@ -131,8 +167,8 @@ export default function MergePage() {
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       setDownloadUrl(url);
-    } catch (err: any) {
-      setError(err.message || "Failed to merge audio files.");
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, "Failed to merge audio files."));
     } finally {
       setMerging(false);
     }
@@ -211,6 +247,7 @@ export default function MergePage() {
                   files={files}
                   onReorder={handleReorder}
                   onRemove={handleRemove}
+                  onUpdateTrim={handleUpdateTrim}
                 />
 
                 {/* Add more files button */}

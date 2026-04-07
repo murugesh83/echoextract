@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Merge } from "lucide-react";
+import { Download, Merge, Scissors } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -43,6 +43,17 @@ export function Header() {
         >
           <Merge className="w-4 h-4" />
           <span className="hidden sm:inline">Merge Audio</span>
+        </Link>
+        <Link
+          href="/cut"
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+            pathname === "/cut"
+              ? "bg-brand-500/10 text-brand-500"
+              : "text-foreground-muted hover:text-foreground hover:bg-white/[0.05]"
+          }`}
+        >
+          <Scissors className="w-4 h-4" />
+          <span className="hidden sm:inline">Audio Cutter</span>
         </Link>
       </nav>
     </header>
